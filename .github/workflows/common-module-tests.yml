@@ -1,0 +1,50 @@
+name: Common Module Tests
+
+on:
+  push:
+    paths:
+      - 'common/**'
+  pull_request:
+    paths:
+      - 'common/**'
+
+env:
+  JAVA_VERSION: '25'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up JDK ${{ env.JAVA_VERSION }}
+      uses: actions/setup-java@v4
+      with:
+        java-version: ${{ env.JAVA_VERSION }}
+        distribution: 'temurin'
+        cache: maven
+
+    - name: Build common module
+      run: mvn clean compile -pl common -am -B
+
+    - name: Run common module tests
+      run: mvn test -pl common -B
+
+    - name: Generate coverage report
+      run: mvn jacoco:report -pl common -B
+
+    - name: Upload coverage report to GitHub Pages
+      uses: actions/upload-pages-artifact@v3
+      with:
+        path: common/target/site/jacoco/
+
+    - name: Upload test results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: common-test-results
+        path: |
+          common/target/surefire-reports/*.xml
+          common/target/surefire-reports/*.txt
+          common/target/site/jacoco/

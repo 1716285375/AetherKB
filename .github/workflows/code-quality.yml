@@ -1,0 +1,118 @@
+name: Code Quality and Security Scan
+
+on:
+  push:
+    branches: [ "main", "develop" ]
+  pull_request:
+    branches: [ "main" ]
+  schedule:
+    - cron: '0 2 * * 1'  # 每周一凌晨 2 点运行
+
+env:
+  JAVA_VERSION: '25'
+
+jobs:
+  code-quality:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up JDK ${{ env.JAVA_VERSION }}
+      uses: actions/setup-java@v4
+      with:
+        java-version: ${{ env.JAVA_VERSION }}
+        distribution: 'temurin'
+        cache: maven
+
+    - name: Run Checkstyle
+      run: mvn checkstyle:check -B
+      continue-on-error: true
+
+    - name: Run PMD
+      run: mvn pmd:check -B
+      continue-on-error: true
+
+    - name: Run SpotBugs
+      run: mvn spotbugs:check -B
+      continue-on-error: true
+
+    - name: Upload Checkstyle results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: checkstyle-results
+        path: |
+          **/target/checkstyle-result.xml
+
+    - name: Upload PMD results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: pmd-results
+        path: |
+          **/target/pmd.xml
+
+    - name: Upload SpotBugs results
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: spotbugs-results
+        path: |
+          **/target/spotbugsXml.xml
+
+  dependency-check:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up JDK ${{ env.JAVA_VERSION }}
+      uses: actions/setup-java@v4
+      with:
+        java-version: ${{ env.JAVA_VERSION }}
+        distribution: 'temurin'
+        cache: maven
+
+    - name: Run OWASP Dependency Check
+      run: mvn org.owasp:dependency-check-maven:check -B
+      continue-on-error: true
+
+    - name: Upload Dependency Check report
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: dependency-check-report
+        path: |
+          **/target/dependency-check-report.html
+          **/target/dependency-check-report.xml
+
+  sonarqube:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up JDK ${{ env.JAVA_VERSION }}
+      uses: actions/setup-java@v4
+      with:
+        java-version: ${{ env.JAVA_VERSION }}
+        distribution: 'temurin'
+        cache: maven
+
+    - name: Cache SonarCloud packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.sonar/cache
+        key: ${{ runner.os }}-sonar
+        restore-keys: ${{ runner.os }}-sonar
+
+    - name: Build and analyze with SonarQube
+      env:
+        SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      run: mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.projectKey=${{ github.repository }} -Dsonar.organization=${{ github.organization }} -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_TOKEN
+      continue-on-error: true
