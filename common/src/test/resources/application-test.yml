@@ -1,0 +1,20 @@
+# Common模块测试配置
+spring:
+  application:
+    name: aetherkb-common-test
+  
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+
+# 日志配置
+logging:
+  level:
+    com.aetherkb.common: DEBUG
