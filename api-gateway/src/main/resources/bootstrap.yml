@@ -1,0 +1,10 @@
+spring:
+  cloud:
+    nacos:
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        namespace: aetherkb
+        group: DEFAULT_GROUP
+        name: api-gateway
+        file-extension: yaml
+        refresh-enabled: true

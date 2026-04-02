@@ -4,6 +4,9 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 
+/**
+ * API Gateway 主启动类
+ */
 @SpringBootApplication
 @EnableDiscoveryClient
 public class ApiGatewayApplication {

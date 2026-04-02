@@ -9,12 +9,18 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 
+/**
+ * JWT 工具类
+ */
 @Component
 public class JwtUtil {
     
     @Value("${jwt.secret}")
     private String secret;
     
+    /**
+     * 获取密钥
+     */
     private SecretKey getSecretKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
