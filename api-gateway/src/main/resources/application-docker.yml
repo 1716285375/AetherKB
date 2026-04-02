@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: api-gateway
+  
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+    gateway:
+      routes:
+        - id: user-service
+          uri: lb://user-service
+          predicates:
+            - Path=/user/**
+        - id: knowledge-service
+          uri: lb://knowledge-service
+          predicates:
+            - Path=/knowledge/**
+        - id: chat-service
+          uri: lb://chat-service
+          predicates:
+            - Path=/chat/**
+        - id: task-service
+          uri: lb://task-service
+          predicates:
+            - Path=/task/**
+        - id: conversation-service
+          uri: lb://conversation-service
+          predicates:
+            - Path=/conversation/**
+
+server:
+  port: 8080
+
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: DEBUG
