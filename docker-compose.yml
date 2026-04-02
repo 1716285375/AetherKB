@@ -1,18 +1,20 @@
-version: '3.8'
-
 services:
-  api-gateway:
-    build: ./api-gateway
-    ports:
-      - "8080:8080"
-    environment:
-      - SPRING_PROFILES_ACTIVE=docker
-    depends_on:
-      - nacos
-      - redis
+  # api-gateway:  # 暂未实现
+  #   build:
+  #     context: .
+  #     dockerfile: api-gateway/Dockerfile
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     - SPRING_PROFILES_ACTIVE=docker
+  #   depends_on:
+  #     - nacos
+  #     - redis
 
   user-service:
-    build: ./user-service
+    build:
+      context: .
+      dockerfile: user-service/Dockerfile
     ports:
       - "8081:8081"
     environment:
@@ -22,29 +24,59 @@ services:
       - redis
       - nacos
 
-  knowledge-service:
-    build: ./knowledge-service
-    ports:
-      - "8082:8082"
-    environment:
-      - SPRING_PROFILES_ACTIVE=docker
-    depends_on:
-      - mysql
-      - rabbitmq
-      - minio
-      - nacos
+  # knowledge-service:  # 暂未实现
+  #   build:
+  #     context: .
+  #     dockerfile: knowledge-service/Dockerfile
+  #   ports:
+  #     - "8082:8082"
+  #   environment:
+  #     - SPRING_PROFILES_ACTIVE=docker
+  #   depends_on:
+  #     - mysql
+  #     - rabbitmq
+  #     - minio
+  #     - nacos
 
-  chat-service:
-    build: ./chat-service
-    ports:
-      - "8084:8084"
-    environment:
-      - SPRING_PROFILES_ACTIVE=docker
-    depends_on:
-      - mysql
-      - elasticsearch
-      - redis
-      - nacos
+  # chat-service:  # 暂未实现
+  #   build:
+  #     context: .
+  #     dockerfile: chat-service/Dockerfile
+  #   ports:
+  #     - "8084:8084"
+  #   environment:
+  #     - SPRING_PROFILES_ACTIVE=docker
+  #   depends_on:
+  #     - mysql
+  #     - elasticsearch
+  #     - redis
+  #     - nacos
+
+  # task-service:  # 暂未实现
+  #   build:
+  #     context: .
+  #     dockerfile: task-service/Dockerfile
+  #   ports:
+  #     - "8083:8083"
+  #   environment:
+  #     - SPRING_PROFILES_ACTIVE=docker
+  #   depends_on:
+  #     - mysql
+  #     - rabbitmq
+  #     - nacos
+
+  # conversation-service:  # 暂未实现
+  #   build:
+  #     context: .
+  #     dockerfile: conversation-service/Dockerfile
+  #   ports:
+  #     - "8085:8085"
+  #   environment:
+  #     - SPRING_PROFILES_ACTIVE=docker
+  #   depends_on:
+  #     - mysql
+  #     - redis
+  #     - nacos
 
   # 基础设施
   mysql:
@@ -66,6 +98,18 @@ services:
       RABBITMQ_DEFAULT_USER: admin
       RABBITMQ_DEFAULT_PASS: admin123
 
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address :9001
+    volumes:
+      - minio_data:/data
+
   elasticsearch:
     image: elasticsearch:9.1.0
     environment:
@@ -83,3 +127,4 @@ volumes:
   mysql_data:
   redis_data:
   es_data:
+  minio_data:

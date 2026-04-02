@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: knowledge-service
+  
+  datasource:
+    url: jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    username: admin
+    password: admin123
+    virtual-host: /
+
+  minio:
+    endpoint: http://minio:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket: knowledge
+
+server:
+  port: 8082
+  servlet:
+    context-path: /knowledge
+
+logging:
+  level:
+    root: INFO
+    com.aetherkb.knowledge: DEBUG
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'

@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: chat-service
+  
+  datasource:
+    url: jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: root123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  redis:
+    host: redis
+    port: 6379
+    password: 
+    database: 0
+    timeout: 5000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+
+  elasticsearch:
+    rest:
+      uris: http://elasticsearch:9200
+
+server:
+  port: 8084
+  servlet:
+    context-path: /chat
+
+logging:
+  level:
+    root: INFO
+    com.aetherkb.chat: DEBUG
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'
