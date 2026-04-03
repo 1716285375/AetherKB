@@ -1,12 +1,12 @@
 package com.aetherkb.common.utils;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +17,7 @@ import java.util.List;
 public class JsonUtils {
 
     @Getter
-    private static final ObjectMapper objectMapper = new ObjectMapper();
+    private static final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private JsonUtils() {
         throw new IllegalStateException("Utility class");
@@ -32,7 +32,7 @@ public class JsonUtils {
         }
         try {
             return objectMapper.writeValueAsString(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("对象转 JSON 失败：{}", obj, e);
             return null;
         }
@@ -47,7 +47,7 @@ public class JsonUtils {
         }
         try {
             return objectMapper.readValue(json, clazz);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("JSON 转对象失败：{}", json, e);
             return null;
         }
@@ -63,7 +63,7 @@ public class JsonUtils {
         try {
             return objectMapper.readValue(json, objectMapper.getTypeFactory()
                     .constructCollectionType(List.class, clazz));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("JSON 转 List 失败：{}", json, e);
             return new ArrayList<>();
         }
@@ -78,7 +78,7 @@ public class JsonUtils {
         }
         try {
             return objectMapper.readValue(json, typeReference);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("JSON 转指定类型失败：{}", json, e);
             return null;
         }
@@ -93,7 +93,7 @@ public class JsonUtils {
         }
         try {
             return objectMapper.writeValueAsBytes(obj);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("对象转字节数组失败：{}", obj, e);
             return new byte[0];
         }
@@ -108,7 +108,7 @@ public class JsonUtils {
         }
         try {
             return objectMapper.readValue(bytes, clazz);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             log.error("字节数组转对象失败", e);
             return null;
         }

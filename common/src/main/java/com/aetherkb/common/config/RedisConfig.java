@@ -7,8 +7,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.RedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Redis 配置
@@ -24,11 +25,15 @@ public class RedisConfig {
      * 配置 RedisTemplate Bean
      * 
      * @param connectionFactory Redis 连接工厂（由 Spring Boot 自动配置，当配置了 Redis 连接信息时）
+     * @param objectMapper Jackson ObjectMapper（由 JacksonConfig 提供）
      * @return RedisTemplate 实例
      */
     @Bean
     @ConditionalOnMissingBean(name = "redisTemplate")
-    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory connectionFactory) {
+    public RedisTemplate<String, Object> redisTemplate(
+            RedisConnectionFactory connectionFactory,
+            ObjectMapper objectMapper) {
+        
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
@@ -39,9 +44,10 @@ public class RedisConfig {
         template.setHashKeySerializer(stringSerializer);
 
         // ==================== Value 序列化器 ====================
-        // 使用 RedisSerializer.json() 序列化 value（Spring Data Redis 4.0+ 推荐方式）
-        template.setValueSerializer(RedisSerializer.json());
-        template.setHashValueSerializer(RedisSerializer.json());
+        // 使用 GenericJacksonJsonRedisSerializer 序列化 value（支持多态和类型信息）
+        GenericJacksonJsonRedisSerializer jsonSerializer = new GenericJacksonJsonRedisSerializer(objectMapper);
+        template.setValueSerializer(jsonSerializer);
+        template.setHashValueSerializer(jsonSerializer);
 
         // 初始化模板
         template.afterPropertiesSet();
