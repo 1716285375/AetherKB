@@ -550,65 +550,34 @@ if (task.getStatus() == TaskStatusEnum.COMPLETED.getCode()) {
 ```java
 package com.aetherkb.common.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalTimeDeserializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateSerializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalDateTimeSerializer;
-import com.fasterxml.jackson.datatype.jsr310.ser.LocalTimeSerializer;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.SerializationFeature;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-
 /**
- * Jackson 配置
+ * Jackson 配置（Jackson 3）
  */
 @Configuration
 public class JacksonConfig {
 
-    /**
-     * 日期格式
-     */
-    private static final String DATE_FORMAT = "yyyy-MM-dd";
-
-    /**
-     * 时间格式
-     */
-    private static final String TIME_FORMAT = "HH:mm:ss";
-
-    /**
-     * 日期时间格式
-     */
-    private static final String DATETIME_FORMAT = "yyyy-MM-dd HH:mm:ss";
-
     @Bean
     public ObjectMapper objectMapper() {
-        ObjectMapper objectMapper = new ObjectMapper();
-
-        // 注册 JavaTimeModule
-        JavaTimeModule javaTimeModule = new JavaTimeModule();
-
-        // 序列化配置
-        javaTimeModule.addSerializer(LocalDate.class, new LocalDateSerializer(DateTimeFormatter.ofPattern(DATE_FORMAT)));
-        javaTimeModule.addSerializer(LocalTime.class, new LocalTimeSerializer(DateTimeFormatter.ofPattern(TIME_FORMAT)));
-        javaTimeModule.addSerializer(LocalDateTime.class, new LocalDateTimeSerializer(DateTimeFormatter.ofPattern(DATETIME_FORMAT)));
-
-        // 反序列化配置
-        javaTimeModule.addDeserializer(LocalDate.class, new LocalDateDeserializer(DateTimeFormatter.ofPattern(DATE_FORMAT)));
-        javaTimeModule.addDeserializer(LocalTime.class, new LocalTimeDeserializer(DateTimeFormatter.ofPattern(TIME_FORMAT)));
-        javaTimeModule.addDeserializer(LocalDateTime.class, new LocalDateTimeDeserializer(DateTimeFormatter.ofPattern(DATETIME_FORMAT)));
-
-        objectMapper.registerModule(javaTimeModule);
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-
-        return objectMapper;
+        // Jackson 3 使用 JsonMapper.Builder 模式
+        return JsonMapper.builder()
+                // 注册 JavaTimeModule，支持 Java8 日期时间 API
+                .addModule(new JavaTimeModule())
+                
+                // 禁用将日期写为时间戳的功能（使用 ISO-8601 格式）
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
+                
+                // 设置时区
+                .defaultTimeZone(java.util.TimeZone.getTimeZone("Asia/Shanghai"))
+                
+                // 构建并返回 ObjectMapper
+                .build();
     }
 }
 ```
@@ -618,34 +587,57 @@ public class JacksonConfig {
 ```java
 package com.aetherkb.common.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Redis 配置
  */
 @Configuration
+@ConditionalOnClass(RedisTemplate.class)
+@ConditionalOnProperty(prefix = "spring.data.redis", name = "host")
 public class RedisConfig {
 
+    /**
+     * 配置 RedisTemplate Bean
+     * 
+     * @param connectionFactory Redis 连接工厂
+     * @param objectMapper Jackson ObjectMapper（由 JacksonConfig 提供）
+     * @return RedisTemplate 实例
+     */
     @Bean
-    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory) {
-        RedisTemplate<String, Object> redisTemplate = new RedisTemplate<>();
-        redisTemplate.setConnectionFactory(redisConnectionFactory);
+    @ConditionalOnMissingBean(name = "redisTemplate")
+    public RedisTemplate<String, Object> redisTemplate(
+            RedisConnectionFactory connectionFactory,
+            ObjectMapper objectMapper) {
+        
+        RedisTemplate<String, Object> template = new RedisTemplate<>();
+        template.setConnectionFactory(connectionFactory);
 
-        // 设置键序列化器
-        redisTemplate.setKeySerializer(new StringRedisSerializer());
-        redisTemplate.setHashKeySerializer(new StringRedisSerializer());
+        // ==================== Key 序列化器 ====================
+        // 使用 StringRedisSerializer 序列化 key
+        StringRedisSerializer stringSerializer = new StringRedisSerializer();
+        template.setKeySerializer(stringSerializer);
+        template.setHashKeySerializer(stringSerializer);
 
-        // 设置值序列化器
-        redisTemplate.setValueSerializer(new GenericJackson2JsonRedisSerializer());
-        redisTemplate.setHashValueSerializer(new GenericJackson2JsonRedisSerializer());
+        // ==================== Value 序列化器 ====================
+        // 使用 GenericJacksonJsonRedisSerializer 序列化 value（支持多态和类型信息）
+        GenericJacksonJsonRedisSerializer jsonSerializer = new GenericJacksonJsonRedisSerializer(objectMapper);
+        template.setValueSerializer(jsonSerializer);
+        template.setHashValueSerializer(jsonSerializer);
 
-        redisTemplate.afterPropertiesSet();
-        return redisTemplate;
+        // 初始化模板
+        template.afterPropertiesSet();
+
+        return template;
     }
 }
 ```
