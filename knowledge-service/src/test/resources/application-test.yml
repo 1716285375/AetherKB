@@ -1,0 +1,37 @@
+server:
+  port: 0
+
+spring:
+  application:
+    name: knowledge-service-test
+  
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+  
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  
+  rabbitmq:
+    username: guest
+    password: guest
+  
+  kafka:
+    bootstrap-servers: localhost:9092
+
+mybatis-plus:
+  mapper-locations: classpath:/mapper/*.xml
+  type-aliases-package: com.aetherkb.knowledgeservice.entity
+  configuration:
+    map-underscore-to-camel-case: true
+
+minio:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket-name: aetherkb-docs-test
+
+logging:
+  level:
+    com.aetherkb.knowledgeservice: DEBUG
