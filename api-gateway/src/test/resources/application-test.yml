@@ -1,0 +1,62 @@
+# API Gateway 测试配置
+spring:
+  application:
+    name: aetherkb-api-gateway-test
+  
+  # 禁用配置中心导入检查
+  config:
+    import: "optional:nacos:"
+  
+  # Redis 配置（由 Testcontainers 动态设置）
+  data:
+    redis:
+      host: ${spring.data.redis.host:localhost}
+      port: ${spring.data.redis.port:6379}
+      timeout: 5000ms
+  
+  # Cloud Gateway 配置
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      default-filters:
+        - name: Retry
+          args:
+            retries: 1
+            statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+            methods: GET,POST
+            backoff:
+              firstBackoff: 50ms
+              maxBackoff: 200ms
+              factor: 2
+              basedOnPreviousValue: false
+  
+  # 禁用 Nacos（测试环境使用 mock）
+  nacos:
+    discovery:
+      enabled: false
+    config:
+      enabled: false
+
+# 日志配置
+logging:
+  level:
+    com.aetherkb.gateway: DEBUG
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.data.redis: INFO
+
+# JWT 配置（测试用）
+jwt:
+  secret: test-secret-key-for-integration-testing
+  access-token-expiration: 3600000
+
+# Actuator 配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
