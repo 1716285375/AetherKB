@@ -1,0 +1,72 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: chat-service
+  
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+  
+  datasource:
+    url: jdbc:mysql://localhost:3306/aetherkb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: root123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  
+  redis:
+    host: localhost
+    port: 6379
+    password:
+    database: 0
+    timeout: 5000ms
+    lettuce:
+      pool:
+        max-active: 8
+        max-idle: 8
+        min-idle: 0
+  
+  elasticsearch:
+    uris: http://localhost:9200
+
+# LLM 服务配置
+llm:
+  service:
+    url: http://localhost:8000
+    timeout: 60000
+    max-tokens: 2048
+    temperature: 0.7
+
+# Embedding 服务配置
+embedding:
+  service:
+    url: http://localhost:8001/embed
+    timeout: 5000
+
+# 检索配置
+retrieval:
+  top-k: 10
+  similarity-threshold: 0.7
+
+# MyBatis Plus 配置
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  mapper-locations: classpath*:/mapper/**/*.xml
+  type-aliases-package: com.aetherkb.chatservice.entity
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.aetherkb.chatservice: DEBUG
+  pattern:
+    console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'
