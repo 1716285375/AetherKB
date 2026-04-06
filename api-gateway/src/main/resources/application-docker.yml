@@ -11,6 +11,8 @@ spring:
       config:
         server-addr: nacos:8848
         file-extension: yaml
+        namespace: aetherkb
+        group: DEFAULT_GROUP
     gateway:
       discovery:
         locator:
@@ -25,11 +27,37 @@ spring:
               args:
                 name: userService
                 fallbackUri: forward:/fallback/user
+      default-filters:
+        - name: Retry
+          args:
+            retries: 1
+            statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+            methods: GET,POST
+            backoff:
+              firstBackoff: 50ms
+              maxBackoff: 200ms
+              factor: 2
+              basedOnPreviousValue: false
+  
+  redis:
+    host: redis
+    port: 6379
+    database: 0
+    timeout: 5000ms
 
 logging:
   level:
     org.springframework.cloud.gateway: INFO
-    com.aetherkb.apigateway: DEBUG
+    com.aetherkb.gateway: DEBUG
 
 jwt:
-  secret: ${JWT_SECRET:your-secret-key}
+  secret: ${JWT_SECRET:docker-secret-key-change-in-production}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized

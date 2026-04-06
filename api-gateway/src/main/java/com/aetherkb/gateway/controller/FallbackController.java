@@ -15,7 +15,7 @@ public class FallbackController {
      * 通用服务降级处理
      */
     @GetMapping("/fallback/{service}")
-    public Result<String> fallback(@PathVariable String service) {
+    public Result<String> fallback(@PathVariable("service") String service) {
         return Result.error(503, "Service unavailable: " + service);
     }
     
