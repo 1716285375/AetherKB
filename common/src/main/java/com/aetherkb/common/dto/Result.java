@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * 统一返回结果封装
@@ -43,6 +44,7 @@ public class Result<T> implements Serializable {
 
     public Result() {
         this.timestamp = Instant.now().toEpochMilli();
+        this.requestId = UUID.randomUUID().toString();
     }
 
     public Result(Integer code, String message, T data) {
