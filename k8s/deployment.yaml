@@ -1,9 +1,89 @@
+# ============================================
+# AetherKB Kubernetes Deployments
+# ============================================
+# 包含所有微服务应用的 Deployment 配置
+# 注意：基础设施（MySQL、Redis、ES、Nacos）建议使用 Helm Chart 或 Operator
+# ============================================
+
+---
+# API Gateway Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  labels:
+    app: api-gateway
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+        version: v1
+    spec:
+      containers:
+        - name: api-gateway
+          image: aetherkb/api-gateway:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_DATA_REDIS_HOST
+              value: "redis-master"
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: aetherkb-secrets
+                  key: jwt-secret
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sh", "-c", "sleep 10"]
+
+---
+# User Service Deployment
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: user-service
+  labels:
+    app: user-service
+    version: v1
 spec:
-  replicas: 3
+  replicas: 2
   selector:
     matchLabels:
       app: user-service
@@ -11,12 +91,295 @@ spec:
     metadata:
       labels:
         app: user-service
+        version: v1
     spec:
       containers:
         - name: user-service
           image: aetherkb/user-service:latest
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
+              name: http
+              protocol: TCP
           env:
             - name: SPRING_PROFILES_ACTIVE
               value: "k8s"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: aetherkb-secrets
+                  key: db-username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aetherkb-secrets
+                  key: db-password
+            - name: SPRING_DATA_REDIS_HOST
+              value: "redis-master"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8081
+            initialDelaySeconds: 30
+            periodSeconds: 10
+
+---
+# Knowledge Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: knowledge-service
+  labels:
+    app: knowledge-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: knowledge-service
+  template:
+    metadata:
+      labels:
+        app: knowledge-service
+        version: v1
+    spec:
+      containers:
+        - name: knowledge-service
+          image: aetherkb/knowledge-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8082
+              name: http
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+            - name: SPRING_DATA_REDIS_HOST
+              value: "redis-master"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8082
+            initialDelaySeconds: 30
+            periodSeconds: 10
+
+---
+# Task Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: task-service
+  labels:
+    app: task-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: task-service
+  template:
+    metadata:
+      labels:
+        app: task-service
+        version: v1
+    spec:
+      containers:
+        - name: task-service
+          image: aetherkb/task-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8083
+              name: http
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka:9092"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8083
+            initialDelaySeconds: 30
+            periodSeconds: 10
+
+---
+# Chat Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: chat-service
+  labels:
+    app: chat-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: chat-service
+  template:
+    metadata:
+      labels:
+        app: chat-service
+        version: v1
+    spec:
+      containers:
+        - name: chat-service
+          image: aetherkb/chat-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8084
+              name: http
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+            - name: SPRING_DATA_REDIS_HOST
+              value: "redis-master"
+            - name: SPRING_ELASTICSEARCH_URIS
+              value: "http://elasticsearch:9200"
+            - name: LLM_SERVICE_URL
+              value: "http://llm-service:8000"
+            - name: EMBEDDING_SERVICE_URL
+              value: "http://embedding-service:8001/embed"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8084
+            initialDelaySeconds: 90
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8084
+            initialDelaySeconds: 60
+            periodSeconds: 10
+
+---
+# Conversation Service Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: conversation-service
+  labels:
+    app: conversation-service
+    version: v1
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: conversation-service
+  template:
+    metadata:
+      labels:
+        app: conversation-service
+        version: v1
+    spec:
+      containers:
+        - name: conversation-service
+          image: aetherkb/conversation-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8085
+              name: http
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: "k8s"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos:8848"
+            - name: SPRING_DATASOURCE_URL
+              value: "jdbc:mysql://mysql:3306/aetherkb?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+            - name: SPRING_DATASOURCE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: aetherkb-secrets
+                  key: db-username
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aetherkb-secrets
+                  key: db-password
+            - name: SPRING_DATA_REDIS_HOST
+              value: "redis-master"
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8085
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8085
+            initialDelaySeconds: 30
+            periodSeconds: 10

@@ -5,7 +5,7 @@
 ### 1.1 测试准备
 
 1. **环境准备**
-   - 确保 JDK 25 已安装
+   - 确保 JDK 21 已安装
    - 确保 Maven 3.9+ 已安装
    - 确保 MySQL 8.4 或 TestContainers 可用
    - 确保 Redis 8.0 或 TestContainers 可用

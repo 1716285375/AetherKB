@@ -6,7 +6,7 @@
 
 确保已安装：
 
-- JDK 25
+- JDK 21
 - Maven 3.9+
 - Docker Desktop
 - Git

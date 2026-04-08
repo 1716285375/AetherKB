@@ -40,7 +40,7 @@ Knowledge Service 是 AetherKB 的核心服务，负责知识库管理、文档�
 
 ### 3.1 开发环境
 
-- JDK 25
+- JDK 21
 - Maven 3.9+
 - MySQL 8.4
 - Redis 8.0

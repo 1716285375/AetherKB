@@ -52,7 +52,7 @@
 
 ### 3.1 本地开发环境
 - **操作系统**：Windows 10/11、macOS、Linux
-- **JDK**：JDK 25
+- **JDK**：JDK 21
 - **Maven**：3.9.0+
 - **Redis**：7.0+
 - **Nacos**：2.3.0+

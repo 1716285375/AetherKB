@@ -1,0 +1,110 @@
+# ============================================
+# AetherKB Kubernetes Ingress
+# ============================================
+# 外部访问入口（替代 LoadBalancer Service）
+# ============================================
+# 注意：需要先安装 Ingress Controller（如 Nginx Ingress）
+# ============================================
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aetherkb-ingress
+  labels:
+    app: aetherkb
+  annotations:
+    # Nginx Ingress 注解
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "300"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "300"
+    
+    # 如果使用 cert-manager，可以自动配置 HTTPS
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    
+    # 限流配置
+    nginx.ingress.kubernetes.io/limit-rps: "100"
+    nginx.ingress.kubernetes.io/limit-connections: "50"
+spec:
+  # 如果使用 HTTPS，取消注释
+  # tls:
+  #   - hosts:
+  #       - aetherkb.example.com
+  #     secretName: aetherkb-tls-secret
+  
+  rules:
+    - host: aetherkb.example.com  # 替换为实际域名
+      http:
+        paths:
+          # API Gateway - 统一入口
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 80
+          
+          # Actuator 监控端点（可选，建议限制访问）
+          - path: /actuator
+            pathType: Prefix
+            backend:
+              service:
+                name: api-gateway
+                port:
+                  number: 80
+
+---
+# 如果需要直接访问各个服务（开发环境）
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aetherkb-services-ingress
+  labels:
+    app: aetherkb
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  rules:
+    - host: services.aetherkb.local
+      http:
+        paths:
+          - path: /user
+            pathType: Prefix
+            backend:
+              service:
+                name: user-service
+                port:
+                  number: 8081
+          
+          - path: /knowledge
+            pathType: Prefix
+            backend:
+              service:
+                name: knowledge-service
+                port:
+                  number: 8082
+          
+          - path: /task
+            pathType: Prefix
+            backend:
+              service:
+                name: task-service
+                port:
+                  number: 8083
+          
+          - path: /chat
+            pathType: Prefix
+            backend:
+              service:
+                name: chat-service
+                port:
+                  number: 8084
+          
+          - path: /conversation
+            pathType: Prefix
+            backend:
+              service:
+                name: conversation-service
+                port:
+                  number: 8085

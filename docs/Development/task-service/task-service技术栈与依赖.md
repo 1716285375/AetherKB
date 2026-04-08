@@ -6,7 +6,7 @@
 
 - **Spring Boot 4.0.5**：应用框架
 - **Spring Cloud 2025.1.1**：微服务治理
-- **JDK 25**：Java 运行时
+- **JDK 21**：Java 运行时
 
 ### 1.2 数据存储
 

@@ -4,7 +4,7 @@
 
 ### 1.1 本地环境要求
 
-- JDK 25 或更高版本
+- JDK 21 或更高版本
 - Maven 3.8+
 - Docker Desktop（用于 Testcontainers）
 - 至少 8GB 可用内存
@@ -169,7 +169,7 @@ jobs:
     steps:
       - uses: actions/checkout@v3
       
-      - name: Set up JDK 25
+      - name: Set up JDK 21
         uses: actions/setup-java@v3
         with:
           java-version: '25'
