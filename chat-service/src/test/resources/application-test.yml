@@ -1,0 +1,38 @@
+spring:
+  # 数据源配置（由 Testcontainers 动态注入）
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  
+  # Redis 配置（由 Testcontainers 动态注入）
+  redis:
+    timeout: 5000ms
+  
+  # Elasticsearch 配置（由 Testcontainers 动态注入）
+  elasticsearch:
+    uris: http://localhost:9200
+
+# LLM 服务配置（Mock）
+llm:
+  url: http://localhost:8000
+  max-tokens: 2048
+  temperature: 0.7
+  timeout: 60000
+
+# Embedding 服务配置（Mock）
+embedding:
+  service:
+    url: http://localhost:8001
+    dimension: 768
+
+# 检索配置
+retrieval:
+  top-k: 10
+  score-threshold: 0.7
+  fusion:
+    k: 60
+
+# 日志配置
+logging:
+  level:
+    com.aetherkb.chatservice: DEBUG
+    org.springframework.test: INFO

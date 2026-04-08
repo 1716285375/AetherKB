@@ -1,0 +1,253 @@
+package com.aetherkb.chatservice.service;
+
+import com.aetherkb.chatservice.client.ConversationClient;
+import com.aetherkb.chatservice.dto.CreateConversationRequest;
+import com.aetherkb.chatservice.dto.SaveMessageRequest;
+import com.aetherkb.chatservice.vo.ContextVO;
+import com.aetherkb.common.dto.Result;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+/**
+ * RemoteConversationManager 单元测试
+ */
+@ExtendWith(MockitoExtension.class)
+@DisplayName("RemoteConversationManager 单元测试")
+class RemoteConversationManagerTest {
+
+    @Mock
+    private ConversationClient conversationClient;
+
+    @InjectMocks
+    private RemoteConversationManager conversationManager;
+
+    private Long testUserId;
+    private Long testKbId;
+    private Long testConversationId;
+
+    @BeforeEach
+    void setUp() {
+        testUserId = 1L;
+        testKbId = 100L;
+        testConversationId = 1000L;
+    }
+
+    @Test
+    @DisplayName("获取或创建会话 - 成功")
+    void testGetOrCreateConversation_Success() {
+        // Given
+        CreateConversationRequest request = new CreateConversationRequest();
+        request.setKbId(testKbId);
+        request.setTitle("新对话");
+
+        Result<Long> result = Result.success(testConversationId);
+        when(conversationClient.createConversation(any(CreateConversationRequest.class), eq(testUserId)))
+                .thenReturn(result);
+
+        // When
+        Long conversationId = conversationManager.getOrCreateConversation(testUserId, testKbId);
+
+        // Then
+        assertNotNull(conversationId);
+        assertEquals(testConversationId, conversationId);
+        verify(conversationClient, times(1)).createConversation(any(), eq(testUserId));
+    }
+
+    @Test
+    @DisplayName("获取或创建会话 - 失败")
+    void testGetOrCreateConversation_Failure() {
+        // Given
+        Result<Long> result = Result.error(500, "服务异常");
+        when(conversationClient.createConversation(any(CreateConversationRequest.class), eq(testUserId)))
+                .thenReturn(result);
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            conversationManager.getOrCreateConversation(testUserId, testKbId);
+        });
+    }
+
+    @Test
+    @DisplayName("获取或创建会话 - 异常")
+    void testGetOrCreateConversation_Exception() {
+        // Given
+        when(conversationClient.createConversation(any(CreateConversationRequest.class), eq(testUserId)))
+                .thenThrow(new RuntimeException("网络异常"));
+
+        // When & Then
+        assertThrows(RuntimeException.class, () -> {
+            conversationManager.getOrCreateConversation(testUserId, testKbId);
+        });
+    }
+
+    @Test
+    @DisplayName("获取上下文 - 成功")
+    void testGetContext_Success() {
+        // Given
+        List<ContextVO> expectedContexts = Arrays.asList(
+                new ContextVO("user", "问题1"),
+                new ContextVO("assistant", "回答1")
+        );
+        Result<List<ContextVO>> result = Result.success(expectedContexts);
+        
+        when(conversationClient.getContext(eq(testConversationId), eq(testUserId), eq(20)))
+                .thenReturn(result);
+
+        // When
+        List<ContextVO> contexts = conversationManager.getContext(testUserId, testConversationId, 20);
+
+        // Then
+        assertNotNull(contexts);
+        assertEquals(2, contexts.size());
+        assertEquals("问题1", contexts.get(0).getContent());
+        verify(conversationClient, times(1)).getContext(eq(testConversationId), eq(testUserId), eq(20));
+    }
+
+    @Test
+    @DisplayName("获取上下文 - 空结果")
+    void testGetContext_EmptyResult() {
+        // Given
+        Result<List<ContextVO>> result = Result.success(Collections.emptyList());
+        when(conversationClient.getContext(eq(testConversationId), eq(testUserId), eq(20)))
+                .thenReturn(result);
+
+        // When
+        List<ContextVO> contexts = conversationManager.getContext(testUserId, testConversationId, 20);
+
+        // Then
+        assertNotNull(contexts);
+        assertTrue(contexts.isEmpty());
+    }
+
+    @Test
+    @DisplayName("获取上下文 - 失败降级")
+    void testGetContext_Failure_ReturnsEmptyList() {
+        // Given
+        Result<List<ContextVO>> result = Result.error(500, "服务异常");
+        when(conversationClient.getContext(eq(testConversationId), eq(testUserId), eq(20)))
+                .thenReturn(result);
+
+        // When
+        List<ContextVO> contexts = conversationManager.getContext(testUserId, testConversationId, 20);
+
+        // Then
+        assertNotNull(contexts);
+        assertTrue(contexts.isEmpty());
+    }
+
+    @Test
+    @DisplayName("获取上下文 - 异常降级")
+    void testGetContext_Exception_ReturnsEmptyList() {
+        // Given
+        when(conversationClient.getContext(eq(testConversationId), eq(testUserId), eq(20)))
+                .thenThrow(new RuntimeException("网络异常"));
+
+        // When
+        List<ContextVO> contexts = conversationManager.getContext(testUserId, testConversationId, 20);
+
+        // Then
+        assertNotNull(contexts);
+        assertTrue(contexts.isEmpty());
+    }
+
+    @Test
+    @DisplayName("保存用户消息 - 成功")
+    void testSaveUserMessage_Success() {
+        // Given
+        String content = "测试问题";
+        Result<Void> result = Result.success(null);
+        when(conversationClient.saveMessage(eq(testConversationId), any(SaveMessageRequest.class), eq(testUserId)))
+                .thenReturn(result);
+
+        // When
+        assertDoesNotThrow(() -> {
+            conversationManager.saveUserMessage(testUserId, testConversationId, content);
+        });
+
+        // Then
+        verify(conversationClient, times(1)).saveMessage(eq(testConversationId), any(), eq(testUserId));
+    }
+
+    @Test
+    @DisplayName("保存用户消息 - 失败不抛异常")
+    void testSaveUserMessage_Failure_DoesNotThrow() {
+        // Given
+        Result<Void> result = Result.error(500, "服务异常");
+        when(conversationClient.saveMessage(eq(testConversationId), any(SaveMessageRequest.class), eq(testUserId)))
+                .thenReturn(result);
+
+        // When & Then - 不应该抛出异常
+        assertDoesNotThrow(() -> {
+            conversationManager.saveUserMessage(testUserId, testConversationId, "测试问题");
+        });
+    }
+
+    @Test
+    @DisplayName("保存用户消息 - 异常不抛异常")
+    void testSaveUserMessage_Exception_DoesNotThrow() {
+        // Given
+        when(conversationClient.saveMessage(eq(testConversationId), any(SaveMessageRequest.class), eq(testUserId)))
+                .thenThrow(new RuntimeException("网络异常"));
+
+        // When & Then - 不应该抛出异常
+        assertDoesNotThrow(() -> {
+            conversationManager.saveUserMessage(testUserId, testConversationId, "测试问题");
+        });
+    }
+
+    @Test
+    @DisplayName("保存助手消息 - 成功")
+    void testSaveAssistantMessage_Success() {
+        // Given
+        String content = "测试回答";
+        Result<Void> result = Result.success(null);
+        when(conversationClient.saveMessage(eq(testConversationId), any(SaveMessageRequest.class), eq(testUserId)))
+                .thenReturn(result);
+
+        // When
+        assertDoesNotThrow(() -> {
+            conversationManager.saveAssistantMessage(testUserId, testConversationId, content);
+        });
+
+        // Then
+        verify(conversationClient, times(1)).saveMessage(eq(testConversationId), any(), eq(testUserId));
+    }
+
+    @Test
+    @DisplayName("保存助手消息 - 验证请求内容")
+    void testSaveAssistantMessage_VerifyRequestContent() {
+        // Given
+        String content = "助手回答";
+        Result<Void> result = Result.success(null);
+        when(conversationClient.saveMessage(eq(testConversationId), any(SaveMessageRequest.class), eq(testUserId)))
+                .thenReturn(result);
+
+        // When
+        conversationManager.saveAssistantMessage(testUserId, testConversationId, content);
+
+        // Then
+        verify(conversationClient).saveMessage(
+                eq(testConversationId),
+                argThat(request -> 
+                        request != null && 
+                        "assistant".equals(request.getRole()) && 
+                        content.equals(request.getContent())
+                ),
+                eq(testUserId)
+        );
+    }
+}

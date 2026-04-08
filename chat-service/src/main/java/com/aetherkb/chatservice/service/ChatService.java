@@ -2,22 +2,17 @@ package com.aetherkb.chatservice.service;
 
 import com.aetherkb.chatservice.config.RetrievalProperties;
 import com.aetherkb.chatservice.dto.*;
-import com.aetherkb.chatservice.entity.Conversation;
-import com.aetherkb.chatservice.entity.Message;
-import com.aetherkb.chatservice.mapper.ConversationMapper;
-import com.aetherkb.chatservice.mapper.MessageMapper;
+import com.aetherkb.chatservice.vo.ContextVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
-import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 聊天服务实现
+ * 聊天服务实现（已接入 conversation-service）
  */
 @Slf4j
 @Service
@@ -33,19 +28,10 @@ public class ChatService {
     private EmbeddingService embeddingService;
     
     @Autowired
-    private ConversationMapper conversationMapper;
-    
-    @Autowired
-    private MessageMapper messageMapper;
-    
-    @Autowired
-    private StringRedisTemplate redisTemplate;
+    private ConversationManager conversationManager;
     
     @Autowired
     private RetrievalProperties retrievalProperties;
-    
-    private static final String CONTEXT_PREFIX = "chat:context:";
-    private static final int MAX_CONTEXT_MESSAGES = 10;
     
     /**
      * 同步问答
@@ -56,11 +42,11 @@ public class ChatService {
         // 1. 校验请求参数
         validateRequest(request);
         
-        // 2. 获取或创建会话
-        Long conversationId = getOrCreateConversation(request, userId);
+        // 2. 获取或创建会话（远程调用 conversation-service）
+        Long conversationId = conversationManager.getOrCreateConversation(userId, request.getKbId());
         
-        // 3. 保存用户消息
-        saveUserMessage(conversationId, request.getMessage());
+        // 3. 保存用户消息（远程调用）
+        conversationManager.saveUserMessage(userId, conversationId, request.getMessage());
         
         // 4. 检索相关知识
         List<RetrievalResult> results = retrievalService.retrieve(
@@ -68,8 +54,9 @@ public class ChatService {
             request.getKbId()
         );
         
-        // 5. 获取历史上下文
-        List<Map<String, String>> history = getContextFromRedis(conversationId);
+        // 5. 获取历史上下文（远程调用）
+        List<ContextVO> contexts = conversationManager.getContext(userId, conversationId, 20);
+        List<Map<String, String>> history = convertContextToHistory(contexts);
         
         // 6. 构建 Prompt
         String prompt = buildPrompt(request.getMessage(), results, history);
@@ -77,16 +64,13 @@ public class ChatService {
         // 7. 调用 LLM
         String answer = llmService.chat(prompt);
         
-        // 8. 保存 assistant 回复
-        saveAssistantMessage(conversationId, answer);
+        // 8. 保存 assistant 回复（远程调用）
+        conversationManager.saveAssistantMessage(userId, conversationId, answer);
         
-        // 9. 更新 Redis 上下文
-        updateContextCache(conversationId, request.getMessage(), answer);
-        
-        // 10. 构建引用
+        // 9. 构建引用
         List<CitationDTO> citations = buildCitations(results);
         
-        // 11. 返回结果
+        // 10. 返回结果
         ChatResponse response = new ChatResponse();
         response.setAnswer(answer);
         response.setCitations(citations);
@@ -105,11 +89,11 @@ public class ChatService {
         // 1. 校验请求参数
         validateRequest(request);
         
-        // 2. 获取或创建会话
-        Long conversationId = getOrCreateConversation(request, userId);
+        // 2. 获取或创建会话（远程调用 conversation-service）
+        Long conversationId = conversationManager.getOrCreateConversation(userId, request.getKbId());
         
-        // 3. 保存用户消息
-        saveUserMessage(conversationId, request.getMessage());
+        // 3. 保存用户消息（远程调用）
+        conversationManager.saveUserMessage(userId, conversationId, request.getMessage());
         
         // 4. 检索相关知识
         List<RetrievalResult> results = retrievalService.retrieve(
@@ -117,8 +101,9 @@ public class ChatService {
             request.getKbId()
         );
         
-        // 5. 获取历史上下文
-        List<Map<String, String>> history = getContextFromRedis(conversationId);
+        // 5. 获取历史上下文（远程调用）
+        List<ContextVO> contexts = conversationManager.getContext(userId, conversationId, 20);
+        List<Map<String, String>> history = convertContextToHistory(contexts);
         
         // 6. 构建 Prompt
         String prompt = buildPrompt(request.getMessage(), results, history);
@@ -128,11 +113,8 @@ public class ChatService {
         return llmService.chatStream(prompt)
             .doOnNext(chunk -> fullAnswer.append(chunk))
             .doOnComplete(() -> {
-                // 8. 保存 assistant 回复
-                saveAssistantMessage(conversationId, fullAnswer.toString());
-                
-                // 9. 更新 Redis 上下文
-                updateContextCache(conversationId, request.getMessage(), fullAnswer.toString());
+                // 8. 保存 assistant 回复（远程调用）
+                conversationManager.saveAssistantMessage(userId, conversationId, fullAnswer.toString());
                 
                 log.info("流式问答完成: conversationId={}", conversationId);
             })
@@ -154,117 +136,21 @@ public class ChatService {
     }
     
     /**
-     * 获取或创建会话
+     * 将 ContextVO 列表转换为历史消息格式
      */
-    private Long getOrCreateConversation(ChatRequest request, Long userId) {
-        if (request.getConversationId() != null) {
-            return request.getConversationId();
+    private List<Map<String, String>> convertContextToHistory(List<ContextVO> contexts) {
+        if (contexts == null || contexts.isEmpty()) {
+            return Collections.emptyList();
         }
         
-        // 创建新会话
-        Conversation conversation = new Conversation();
-        conversation.setUserId(userId);
-        conversation.setTitle(request.getMessage().substring(0, Math.min(50, request.getMessage().length())));
-        conversation.setCreateTime(LocalDateTime.now());
-        conversation.setUpdateTime(LocalDateTime.now());
-        
-        conversationMapper.insert(conversation);
-        log.info("创建新会话: id={}", conversation.getId());
-        
-        return conversation.getId();
-    }
-    
-    /**
-     * 保存用户消息
-     */
-    private void saveUserMessage(Long conversationId, String content) {
-        Message message = new Message();
-        message.setConversationId(conversationId);
-        message.setRole("user");
-        message.setContent(content);
-        message.setCreateTime(LocalDateTime.now());
-        
-        messageMapper.insert(message);
-        
-        // 更新会话的最后一条消息
-        Conversation conversation = new Conversation();
-        conversation.setId(conversationId);
-        conversation.setLastMessage(content);
-        conversation.setUpdateTime(LocalDateTime.now());
-        conversationMapper.updateById(conversation);
-    }
-    
-    /**
-     * 保存 assistant 回复
-     */
-    private void saveAssistantMessage(Long conversationId, String content) {
-        Message message = new Message();
-        message.setConversationId(conversationId);
-        message.setRole("assistant");
-        message.setContent(content);
-        message.setCreateTime(LocalDateTime.now());
-        
-        messageMapper.insert(message);
-        
-        // 更新会话的最后一条消息
-        Conversation conversation = new Conversation();
-        conversation.setId(conversationId);
-        conversation.setLastMessage(content);
-        conversation.setUpdateTime(LocalDateTime.now());
-        conversationMapper.updateById(conversation);
-    }
-    
-    /**
-     * 从 Redis 获取上下文
-     */
-    @SuppressWarnings("unchecked")
-    private List<Map<String, String>> getContextFromRedis(Long conversationId) {
-        String key = CONTEXT_PREFIX + conversationId;
-        List<String> cached = redisTemplate.opsForList().range(key, 0, -1);
-        
-        if (cached == null || cached.isEmpty()) {
-            // Redis miss，从 MySQL 读取最近的消息
-            List<Message> messages = messageMapper.selectRecentMessages(conversationId, MAX_CONTEXT_MESSAGES);
-            return messages.stream()
-                .map(msg -> {
-                    Map<String, String> map = new HashMap<>();
-                    map.put("role", msg.getRole());
-                    map.put("content", msg.getContent());
-                    return map;
-                })
-                .collect(Collectors.toList());
-        }
-        
-        return cached.stream()
-            .map(json -> {
-                // 简化处理：实际应该用 JSON 解析
+        return contexts.stream()
+            .map(ctx -> {
                 Map<String, String> map = new HashMap<>();
-                if (json.contains("\"user\"")) {
-                    map.put("role", "user");
-                } else {
-                    map.put("role", "assistant");
-                }
-                map.put("content", json.replaceAll("[\"{}]", "").split(":")[1].trim());
+                map.put("role", ctx.getRole());
+                map.put("content", ctx.getContent());
                 return map;
             })
             .collect(Collectors.toList());
-    }
-    
-    /**
-     * 更新 Redis 上下文缓存
-     */
-    private void updateContextCache(Long conversationId, String question, String answer) {
-        String key = CONTEXT_PREFIX + conversationId;
-        
-        // 追加新消息（简化存储，实际应该用 JSON）
-        redisTemplate.opsForList().rightPush(key, "{\"role\":\"user\",\"content\":\"" + question + "\"}");
-        redisTemplate.opsForList().rightPush(key, "{\"role\":\"assistant\",\"content\":\"" + answer + "\"}");
-        
-        // 限制最大消息数
-        redisTemplate.opsForList().trim(key, -MAX_CONTEXT_MESSAGES * 2, -1);
-        
-        // 设置过期时间（30分钟）
-        redisTemplate.expire(key, java.time.Duration.ofMinutes(30));
     }
     
     /**

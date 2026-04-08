@@ -1,0 +1,132 @@
+package com.aetherkb.chatservice.service;
+
+import com.aetherkb.chatservice.config.RetrievalProperties;
+import com.aetherkb.chatservice.dto.RetrievalResult;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.elasticsearch.client.elc.ElasticsearchTemplate;
+import org.springframework.data.elasticsearch.core.SearchHits;
+import org.springframework.data.elasticsearch.core.SearchHitsImpl;
+import org.springframework.data.elasticsearch.core.TotalHitsRelation;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+/**
+ * RetrievalService 单元测试
+ */
+@ExtendWith(MockitoExtension.class)
+@DisplayName("RetrievalService 单元测试")
+class RetrievalServiceTest {
+    
+    @Mock
+    private EmbeddingService embeddingService;
+    
+    @Mock
+    private ElasticsearchTemplate elasticsearchTemplate;
+    
+    @Mock
+    private RetrievalProperties retrievalProperties;
+    
+    @InjectMocks
+    private RetrievalService retrievalService;
+    
+    @BeforeEach
+    void setUp() {
+        when(retrievalProperties.getTopK()).thenReturn(10);
+        when(retrievalProperties.getScoreThreshold()).thenReturn(0.7);
+    }
+    
+    @Test
+    @DisplayName("RRF 融合排序应提升多源结果排名")
+    void testFusionRanking() {
+        List<RetrievalResult> vectorResults = Arrays.asList(
+            createResult(1L, 0.9),
+            createResult(2L, 0.8),
+            createResult(3L, 0.7)
+        );
+        
+        List<RetrievalResult> textResults = Arrays.asList(
+            createResult(2L, 0.85),
+            createResult(4L, 0.75),
+            createResult(5L, 0.65)
+        );
+        
+        List<RetrievalResult> fused = retrievalService.fusionRank(vectorResults, textResults);
+        
+        assertThat(fused).isNotEmpty();
+        // chunkId=2 在两个列表中都出现，应该排名第一
+        assertThat(fused.get(0).getChunkId()).isEqualTo(2L);
+        assertThat(fused.get(0).getSourceType()).isEqualTo("fusion");
+    }
+    
+    @Test
+    @DisplayName("融合排序应返回正确数量的结果")
+    void testFusionRankingLimit() {
+        List<RetrievalResult> vectorResults = Arrays.asList(
+            createResult(1L, 0.9),
+            createResult(2L, 0.8),
+            createResult(3L, 0.7),
+            createResult(4L, 0.6),
+            createResult(5L, 0.5)
+        );
+        
+        List<RetrievalResult> textResults = Arrays.asList(
+            createResult(6L, 0.85),
+            createResult(7L, 0.75),
+            createResult(8L, 0.65)
+        );
+        
+        List<RetrievalResult> fused = retrievalService.fusionRank(vectorResults, textResults);
+        
+        // 应该限制在 topK=10 以内
+        assertThat(fused).hasSizeLessThanOrEqualTo(10);
+    }
+    
+    @Test
+    @DisplayName("空列表融合应返回空结果")
+    void testFusionRankingWithEmptyLists() {
+        List<RetrievalResult> fused = retrievalService.fusionRank(
+            Collections.emptyList(),
+            Collections.emptyList()
+        );
+        
+        assertThat(fused).isEmpty();
+    }
+    
+    @Test
+    @DisplayName("单个列表融合应正常返回")
+    void testFusionRankingWithSingleList() {
+        List<RetrievalResult> vectorResults = Arrays.asList(
+            createResult(1L, 0.9),
+            createResult(2L, 0.8)
+        );
+        
+        List<RetrievalResult> fused = retrievalService.fusionRank(
+            vectorResults,
+            Collections.emptyList()
+        );
+        
+        assertThat(fused).hasSize(2);
+        assertThat(fused.get(0).getChunkId()).isEqualTo(1L);
+    }
+    
+    private RetrievalResult createResult(Long chunkId, double score) {
+        RetrievalResult result = new RetrievalResult();
+        result.setChunkId(chunkId);
+        result.setScore(score);
+        return result;
+    }
+}

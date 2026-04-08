@@ -78,10 +78,9 @@ public class RetrievalService {
             Query query = new CriteriaQuery(criteria);
             query.setPageable(PageRequest.of(0, topK));
             
-            SearchHits<Map<String, Object>> searchHits = elasticsearchTemplate.search(
+            SearchHits<Map> searchHits = elasticsearchTemplate.search(
                 query, 
-                Map.class,
-                org.springframework.data.elasticsearch.core.IndexCoordinates.of("knowledge_chunks")
+                Map.class
             );
             
             return searchHits.getSearchHits().stream()
@@ -108,10 +107,9 @@ public class RetrievalService {
             Query esQuery = new CriteriaQuery(criteria);
             esQuery.setPageable(PageRequest.of(0, topK));
             
-            SearchHits<Map<String, Object>> searchHits = elasticsearchTemplate.search(
+            SearchHits<Map> searchHits = elasticsearchTemplate.search(
                 esQuery,
-                Map.class,
-                org.springframework.data.elasticsearch.core.IndexCoordinates.of("knowledge_chunks")
+                Map.class
             );
             
             return searchHits.getSearchHits().stream()
@@ -184,15 +182,16 @@ public class RetrievalService {
     /**
      * 转换 SearchHit 为 RetrievalResult
      */
-    private RetrievalResult convertToRetrievalResult(SearchHit<Map<String, Object>> hit, String sourceType) {
-        Map<String, Object> source = hit.getContent();
+    @SuppressWarnings("unchecked")
+    private RetrievalResult convertToRetrievalResult(SearchHit<Map> hit, String sourceType) {
+        Map<String, Object> source = (Map<String, Object>) hit.getContent();
         
         RetrievalResult result = new RetrievalResult();
         result.setChunkId(getLongValue(source, "chunk_id"));
         result.setDocId(getLongValue(source, "doc_id"));
         result.setKbId(getLongValue(source, "kb_id"));
         result.setContent((String) source.get("content"));
-        result.setScore(hit.getScore());
+        result.setScore((double) hit.getScore());
         result.setSourceType(sourceType);
         
         return result;

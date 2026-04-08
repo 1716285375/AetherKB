@@ -37,6 +37,24 @@ spring:
   elasticsearch:
     uris: http://localhost:9200
 
+# Feign 配置
+feign:
+  client:
+    config:
+      default:
+        connectTimeout: 5000  # 连接超时 5 秒
+        readTimeout: 10000     # 读取超时 10 秒
+      conversation-service:
+        connectTimeout: 3000   # conversation-service 连接超时 3 秒
+        readTimeout: 8000      # conversation-service 读取超时 8 秒
+  compression:
+    request:
+      enabled: true
+      mime-types: text/xml,application/xml,application/json
+      min-request-size: 2048
+    response:
+      enabled: true
+
 # LLM 服务配置
 llm:
   service:
@@ -70,3 +88,25 @@ logging:
     com.aetherkb.chatservice: DEBUG
   pattern:
     console: '%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{50} - %msg%n'
+
+# Actuator 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+      show-components: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+  health:
+    elasticsearch:
+      enabled: true
+    redis:
+      enabled: true
+    db:
+      enabled: true

@@ -1,0 +1,84 @@
+package com.aetherkb.chatservice.service;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
+
+/**
+ * EmbeddingService 单元测试
+ */
+@ExtendWith(MockitoExtension.class)
+@DisplayName("EmbeddingService 单元测试")
+class EmbeddingServiceTest {
+    
+    @Mock
+    private WebClient webClient;
+    
+    @InjectMocks
+    private EmbeddingService embeddingService;
+    
+    private WebClient.RequestBodyUriSpec requestBodyUriSpec;
+    private WebClient.RequestBodySpec requestBodySpec;
+    private WebClient.ResponseSpec responseSpec;
+    
+    @BeforeEach
+    void setUp() {
+        requestBodyUriSpec = mock(WebClient.RequestBodyUriSpec.class);
+        requestBodySpec = mock(WebClient.RequestBodySpec.class);
+        responseSpec = mock(WebClient.ResponseSpec.class);
+        
+        when(webClient.post()).thenReturn(requestBodyUriSpec);
+        when(requestBodyUriSpec.uri(anyString())).thenReturn(requestBodySpec);
+        when(requestBodySpec.contentType(any())).thenReturn(requestBodySpec);
+        when(requestBodySpec.bodyValue(any())).thenReturn(requestBodySpec);
+        when(requestBodySpec.retrieve()).thenReturn(responseSpec);
+    }
+    
+    @Test
+    @DisplayName("正常向量化请求应返回向量")
+    void testGetEmbeddingSuccess() {
+        List<Float> expectedVector = Arrays.asList(0.1f, 0.2f, 0.3f);
+        Map<String, Object> response = new HashMap<>();
+        response.put("embedding", expectedVector);
+        
+        when(responseSpec.bodyToMono(any())).thenReturn(Mono.just(response));
+        
+        List<Float> result = embeddingService.getEmbedding("test text");
+        
+        assertThat(result)
+            .isNotNull()
+            .hasSize(3)
+            .containsExactly(0.1f, 0.2f, 0.3f);
+    }
+    
+    @Test
+    @DisplayName("空文本应抛出异常")
+    void testGetEmbeddingWithEmptyText() {
+        assertThatThrownBy(() -> embeddingService.getEmbedding(""))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("不能为空");
+    }
+    
+    @Test
+    @DisplayName("null 文本应抛出异常")
+    void testGetEmbeddingWithNullText() {
+        assertThatThrownBy(() -> embeddingService.getEmbedding(null))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+}
