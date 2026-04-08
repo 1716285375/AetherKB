@@ -103,4 +103,11 @@ public class Result<T> implements Serializable {
         this.requestId = requestId;
         return this;
     }
+
+    /**
+     * 判断是否成功
+     */
+    public boolean isSuccess() {
+        return this.code != null && this.code == 200;
+    }
 }
