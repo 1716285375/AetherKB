@@ -1,5 +1,5 @@
 # 构建阶段
-FROM maven:3.9-eclipse-temurin-25 AS builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 
 WORKDIR /build
 
@@ -19,7 +19,7 @@ COPY conversation-service/src /conversation-service/src
 RUN mvn clean package -DskipTests -e -f /conversation-service/pom.xml
 
 # 运行阶段
-FROM eclipse-temurin:25
+FROM eclipse-temurin:21
 
 WORKDIR /app
 
