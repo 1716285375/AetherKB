@@ -7,8 +7,9 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * 网关路由配置
+ * 注：Spring Cloud Gateway 4.x 中 RouteLocatorBuilder 不再自动配置，改用 YAML 配置
  */
-@Configuration
+// @Configuration
 public class GatewayConfig {
     
     /**

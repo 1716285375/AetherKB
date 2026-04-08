@@ -9,44 +9,60 @@ spring:
   cloud:
     nacos:
       discovery:
+        enabled: false  # 临时禁用：Spring Cloud Alibaba 2025.1.0.0 与 Spring Boot 4.0.5 存在兼容性问题
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        namespace: aetherkb
       config:
+        enabled: false  # 临时禁用配置中心
         server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
         file-extension: yaml
         namespace: aetherkb
         group: DEFAULT_GROUP
     gateway:
-      discovery:
-        locator:
-          enabled: false
-      routes:
-        - id: user-service
-          uri: lb://user-service
-          predicates:
-            - Path=/api/user/**
-          filters:
-            - name: CircuitBreaker
+      server:
+        webflux:
+          discovery:
+            locator:
+              enabled: false
+          routes:
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/api/user/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: userService
+                    fallbackUri: forward:/fallback/user
+            
+            - id: conversation-service
+              uri: lb://conversation-service
+              predicates:
+                - Path=/api/conversation/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: conversationService
+                    fallbackUri: forward:/fallback/conversation
+          default-filters:
+            - name: Retry
               args:
-                name: userService
-                fallbackUri: forward:/fallback/user
-      default-filters:
-        - name: Retry
-          args:
-            retries: 1
-            statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
-            methods: GET,POST
-            backoff:
-              firstBackoff: 50ms
-              maxBackoff: 200ms
-              factor: 2
-              basedOnPreviousValue: false
+                retries: 1
+                statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+                methods: GET,POST
+                backoff:
+                  firstBackoff: 50ms
+                  maxBackoff: 200ms
+                  factor: 2
+                  basedOnPreviousValue: false
 
-  redis:
-    host: ${REDIS_HOST:localhost}
-    port: ${REDIS_PORT:6379}
-    password: ${REDIS_PASSWORD:}
-    database: 0
-    timeout: 5000ms
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: 0
+      timeout: 5000ms
 
 logging:
   level:
